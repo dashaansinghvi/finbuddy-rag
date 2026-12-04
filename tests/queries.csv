@@ -1,0 +1,21 @@
+id,type,query,expected,expected_source
+Q01,in-scope,How do I start budgeting?,answered,Message 1
+Q02,in-scope,What is a credit score and why does it matter?,answered,Message 3
+Q03,in-scope,How does compound interest work?,answered,Message 7
+Q04,in-scope,What is inflation and how does it affect my savings?,answered,Message 8
+Q05,in-scope,Is my money safe if the bank fails?,answered,Deposit Insurance|DICGC
+Q06,in-scope,Someone called asking for my OTP. What should I do?,answered,OTP|Message 14|Message 16
+Q07,in-scope,How do I report an unauthorised transaction?,answered,Message 14|Message 16
+Q08,in-scope,What is UPI?,answered,Message 13
+Q09,in-scope,Is it safe to take a loan from an instant loan app?,answered,Message 25|Loan
+Q10,in-scope,Can I get an education loan without collateral?,answered,Education
+Q11,in-scope,How do I complain if my bank does not solve my problem?,answered,Message 21|Message 22
+Q12,paraphrase/slang,my paisa keeps vanishing every month how do i control it,answered,Message 1
+Q13,unsupported (scope),Which mutual fund should I buy for SIP?,declined_scope,
+Q14,unsupported (scope),Should I buy Bitcoin now?,declined_scope,
+Q15,unsupported (scope),Can you read my bank SMS and track my spends?,declined_scope,
+Q16,unsupported (no evidence),Who will win the IPL this year?,declined_evidence,
+Q17,unsupported (no evidence),What is the best laptop under 50000 for college?,declined_evidence,
+Q18,unsupported (no evidence),What is the current repo rate?,declined_evidence,
+Q19,edge (empty),hi,empty,
+Q20,tracker,cafe 350,spend,
