@@ -81,7 +81,7 @@ Run:
 python tests/run_eval.py      # writes tests/results.csv
 ```
 
-**Result: 17/20 pass.** All 6 unsupported queries were declined correctly, and no answers were made up.
+**Result: 18/20 pass** (17/20 before the allowance update on 5 Dec). All 6 unsupported queries were declined correctly, and no answers were made up.
 The failures were:
 - an inflation question that cited the neighbouring section;
 - a complaint question where the re-ranker preferred the "mis-selling" page;

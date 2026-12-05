@@ -39,8 +39,40 @@ SPEND_RE = re.compile(
 )
 
 
+# Money coming IN, not a spend: "my allowance is 10000", "pocket money 8000", "I get 12k a month".
+INCOME_WORDS = re.compile(r"\b(allowance|pocket\s?money|stipend|salary|income|budget)\b", re.I)
+ALLOWANCE_RE = re.compile(
+    r"^\s*(?:(?:my|monthly|the)\s+)*(?:allowance|pocket\s?money|stipend|salary|income|budget)"
+    r"(?:\s+(?:is|=|of|:))?\s*[-:=]?\s*(?:(?:rs\.?|₹|inr)\s*)?(\d[\d,]*)\s*(k)?\s*(?:rs|rupees)?"
+    r"(?:\s*(?:per|a|/|every)\s*month|\s*monthly|\s*pm)?\s*[.!]?\s*$"
+    r"|^\s*i\s+(?:get|receive|have)\s+(?:(?:rs\.?|₹|inr)\s*)?(\d[\d,]*)\s*(k)?\s*(?:rs|rupees)?\s*"
+    r"(?:as\s+)?(?:(?:my|monthly)\s+)*(?:allowance|pocket\s?money|stipend|salary|income|budget)?"
+    r"(?:\s*(?:per|a|/|every)\s*month|\s*monthly|\s*pm)?\s*[.!]?\s*$",
+    re.I,
+)
+
+
+def parse_allowance(text: str):
+    """'my allowance is 10000', 'pocket money 8k', 'I get 12000 a month' -> 10000.0 (or None).
+    Plain statements only; questions ("how do I save from my 8000 allowance?") go to the RAG."""
+    t = (text or "").strip()
+    if "?" in t:
+        return None
+    m = ALLOWANCE_RE.match(t)
+    if not m:
+        return None
+    num, k = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+    if not m.group(1) and not INCOME_WORDS.search(t) and not re.search(r"month|pm\b", t, re.I):
+        return None          # "i have 500" alone is too vague to be an allowance
+    amount = float(num.replace(",", "")) * (1000 if k else 1)
+    return amount if 0 < amount <= 1_000_000 else None
+
+
 def parse_spend(text: str):
-    """'cafe 350', '350 cafe', 'spent 120 on auto', 'uber - ₹240' -> (item, amount) or None."""
+    """'cafe 350', '350 cafe', 'spent 120 on auto', 'uber - ₹240' -> (item, amount) or None.
+    Income ('allowance 10000') is never logged as a spend."""
+    if INCOME_WORDS.search(text or "") or re.match(r"\s*i\s+(?:get|have|receive|got|earn)\b", text or "", re.I):
+        return None
     parts = [p.strip() for p in re.split(r"[,;\n]+", text or "") if p.strip()]
     out = []
     for p in parts:

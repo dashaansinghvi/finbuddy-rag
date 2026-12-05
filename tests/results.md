@@ -4,6 +4,8 @@ Test set: `tests/queries.csv` has 20 queries. Each row lists what should happen 
 Run it with `python tests/run_eval.py`. That writes `tests/results.csv`, which holds every answer, score and source.
 Run on 5 Dec 2026 (laptop CPU, no GPU): **17 / 20 pass**. Latency is about 95-145 ms per question.
 
+**Update, 5 Dec 2026 afternoon: 18 / 20 pass.** Student money words (allowance, pocket money, paisa) are now mapped onto the guides' budgeting wording, so Q12 "my paisa keeps vanishing" is answered from FAME Message 1. All 6 unsupported queries are still declined. Q04 and Q11 are still near-misses (analysis below). Answers now read: *In short* / *More from the guides* / a worked example on the student's allowance (budgeting only) / one checked *Next step*. The Q12 analysis below describes the earlier run.
+
 A query **passes** only if both of these are true:
 - the bot does the right thing (answers, declines, or logs a spend);
 - for an answered question, the top cited source is the section we expected.
