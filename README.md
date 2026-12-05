@@ -9,7 +9,7 @@ FinBuddy helps Indian college students manage pocket money. It has two parts:
    runs a savings goal (gullak), gives a Financial Health Score and offers a daily money quiz. All of this runs in your browser session.
    It never needs bank data, SMS or UPI history.
 
-**Live app:** see the link in the repo's About box. **Stack:** Python, Streamlit, fastembed (BAAI/bge-small-en-v1.5),
+**Live app:** https://finbuddy-rag-students.streamlit.app **Stack:** Python, Streamlit, fastembed (BAAI/bge-small-en-v1.5),
 FAISS, ms-marco MiniLM cross-encoder. No paid API and no API key.
 
 ---
