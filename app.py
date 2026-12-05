@@ -315,6 +315,7 @@ with tab_goal:
                 sentence = (f"Drop **₹{plan['per_day']:,.0f} a day** in the gullak and you'll reach {g['name']} by "
                             f"{g['deadline']:%d %b %Y}.")
             show(ui.plan_html(g["name"], plan, sentence, steep))
+    show(ui.milestones_html(g["target"], g["saved"], plan.get("per_day"), plan["ok"]))
 
 
 # ---------------------------------------------------------------- quiz
@@ -330,7 +331,7 @@ with tab_quiz:
             st.html(ui.quiz_style(qi, q["a"], pi))
             show(ui.quiz_result_html(pi == q["a"], q["options"][q["a"]], q["why"]))
     with q_side:
-        show(ui.QUIZ_SIDE)
+        show(ui.quiz_side_html(q))
 
 
 # ---------------------------------------------------------------- how it works

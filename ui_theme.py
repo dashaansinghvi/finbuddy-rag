@@ -12,7 +12,7 @@ import math
 import random
 import re
 import urllib.parse
-from datetime import date
+from datetime import date, timedelta
 
 esc = html.escape
 
@@ -125,7 +125,6 @@ def gullak_svg(p, prev, uid="goal", width=None):
     p = max(0.0, min(1.0, float(p or 0)))
     prev = max(0.0, min(1.0, float(prev or 0)))
     rnd = random.Random(7)
-    H = 130
     coins = []
     for row in range(14):
         y = 222 - row * 11
@@ -136,7 +135,11 @@ def gullak_svg(p, prev, uid="goal", width=None):
     body = "M96 74 C40 84 22 150 44 196 C62 234 178 234 196 196 C218 150 200 84 144 74 Q120 60 96 74 Z"
     cav = "M70 104 C46 128 42 170 58 196 C74 222 166 222 182 196 C198 170 194 128 170 104 Z"
     drop = " has-drop" if p > prev + 1e-6 else ""
-    style = f"--from:{(1 - prev) * H:.0f}px;--to:{(1 - p) * H:.0f}px" + (f";width:{width}px" if width else "")
+    # Linear in height over the real inner cavity: cavity runs y=104 (rim) to y=215.5 (floor); the top
+    # coin row's upper edge sits at y=74 untranslated, so translate t puts it at 74+t.
+    def _t(v):
+        return 215.5 - v * 111.5 - 74
+    style = f"--from:{_t(prev):.1f}px;--to:{_t(p):.1f}px" + (f";width:{width}px" if width else "")
     return f'''<svg class="fb-gullak{drop}" viewBox="0 0 240 260" role="img" aria-label="Gullak {round(p * 100)} percent full" style="{style}">
 <defs>
 <clipPath id="cav-{uid}"><path d="{cav}"/></clipPath>
@@ -539,8 +542,53 @@ def quiz_style(qi, right_i, pick_i):
     return "<style>" + "".join(css) + "</style>"
 
 
-QUIZ_SIDE = md(f'''<div class="fb-quiz-side">{logo_svg(40)}
-<p>One question a day. Every answer is checked against the RBI guides FinBuddy uses.</p></div>''')
+def quiz_side_html(q):
+    """Right column of the quiz: where the reason comes from (parsed from the question's own text),
+    when the next question arrives, and how questions are checked. Nothing invented."""
+    why = q.get("why", "")
+    tix = []
+    for m in re.finditer(r"FAME Message (\d+)", why):
+        tix.append(("FAME 4th ed.", f"Message {m.group(1)}"))
+    if "BE(A)WARE" in why:
+        tix.append(("BE(A)WARE", "RBI booklet"))
+    if "DICGC" in why and not tix:
+        tix.append(("Deposit insurance FAQs", "DICGC"))
+    if "sachet.rbi.org.in" in why:
+        tix.append(("Sachet", "sachet.rbi.org.in"))
+    if tix:
+        src = '<div class="fb-tickets">' + "".join(ticket(i + 1, t, l) for i, (t, l) in enumerate(tix)) + '</div>'
+    else:
+        src = '<p class="qs-p">A worked sum. The reason shows the arithmetic, so there is no guide page to cite.</p>'
+    tomorrow = date.today() + timedelta(days=1)
+    return md(f'''<div class="fb-quiz-side">
+<div class="qs-card"><span class="fb-lab dark">Checked against</span>{src}</div>
+<div class="qs-card"><span class="fb-lab dark">Next question</span><b class="qs-date">{tomorrow:%d %b}</b>
+<p class="qs-p">A new question every day, picked by the date.</p></div>
+<div class="qs-note">{logo_svg(32)}<p>One question a day. Every answer is checked against the RBI guides FinBuddy uses.</p></div>
+</div>''')
+
+
+def milestones_html(target, saved, per_day, ok):
+    """25/50/75/100% of the goal with the date each is reached at the plan's own daily pace."""
+    if not ok or not target or target <= 0:
+        return ""
+    today = date.today()
+    cells = []
+    for f in (0.25, 0.5, 0.75, 1.0):
+        amt = target * f
+        if saved >= amt:
+            when, cls = "Reached", " done"
+        elif per_day and per_day > 0:
+            when, cls = f"by {today + timedelta(days=math.ceil((amt - saved) / per_day)):%d %b %Y}", ""
+        else:
+            when, cls = "", ""
+        cells.append(f'<div class="ms-cell{cls}"><span class="ms-dot"></span><b>{int(f * 100)}%</b>'
+                     f'<span class="ms-amt">₹{inr(amt)}</span><span class="ms-when">{when}</span></div>')
+    reached = min(max((saved / target - 0.25) / 0.75, 0), 1)   # line runs from the 25% dot to the 100% dot
+    return md(f'''<section class="fb-ms">
+<h3 class="fb-h3 ms-h">On this pace</h3>
+<div class="ms-row"><div class="ms-line"><span class="fb-thread h"></span><i style="width:{reached * 100:.1f}%"></i></div>{"".join(cells)}</div>
+</section>''')
 
 
 # ------------------------------------------------------------------ how it works tab
@@ -692,8 +740,10 @@ code.fb-token,.fb-token{display:inline-block;font:500 .88em/1.35 var(--f-mono);c
 .st-key-fb_appbar{position:relative;z-index:6;}
 [data-testid="stTabs"]{overflow:visible;}
 [data-testid="stTabs"] > div{overflow:visible;}
-[data-testid="stTabs"] [role="tablist"]{position:sticky;top:10px;z-index:7;width:max-content;max-width:100%;margin:-66px auto 32px;padding:5px;gap:2px;background:var(--ink);border-radius:var(--r-pill);box-shadow:var(--sh-2);overflow:visible;}
-[data-testid="stTabs"] [role="tablist"]::after,[data-testid="stTabs"] [role="tablist"]::before{display:none!important;}
+[data-testid="stTabs"] [role="tablist"]{position:sticky;top:10px;z-index:7;width:max-content;max-width:100%;margin:-66px auto 32px;padding:5px;gap:2px;background:transparent;border-radius:var(--r-pill);box-shadow:none;overflow:visible;isolation:isolate;}
+[data-testid="stTabs"] [role="tablist"]::before{content:""!important;display:block!important;position:absolute;inset:-8px -10px;border-radius:var(--r-pill);background:rgba(236,240,231,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:-2;pointer-events:none;}
+[data-testid="stTabs"] [role="tablist"]::after{content:""!important;display:block!important;position:absolute;inset:0;border-radius:var(--r-pill);background:var(--ink);box-shadow:var(--sh-2);z-index:-1;pointer-events:none;height:auto!important;width:auto!important;}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){[data-testid="stTabs"] [role="tablist"]::before{background:var(--paper);}}
 [data-testid="stTab"]{height:44px;padding:0 18px;border-radius:var(--r-pill);color:var(--mint-2);font:500 15px/1 var(--f-ui);isolation:isolate;position:relative;transition:color 200ms var(--ease-out);margin:0!important;background:transparent;}
 [data-testid="stTab"] [data-testid="stMarkdownContainer"],.stButton button [data-testid="stMarkdownContainer"],[data-testid="stFormSubmitButton"] button [data-testid="stMarkdownContainer"],[data-testid="stDownloadButton"] button [data-testid="stMarkdownContainer"]{color:inherit!important;}
 .stButton button p,[data-testid="stFormSubmitButton"] button p,[data-testid="stDownloadButton"] button p{color:inherit!important;}
@@ -870,7 +920,7 @@ code.fb-token,.fb-token{display:inline-block;font:500 .88em/1.35 var(--f-mono);c
 .st-key-cover > *{animation:fb-rise 700ms var(--ease-out) both;}
 
 /* ---------- chat ---------- */
-.st-key-fb_box{max-width:780px;width:100%;margin:0 auto;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);scrollbar-width:thin;scrollbar-color:var(--rule) transparent;padding:16px 6px 24px!important;}
+.st-key-fb_box{max-width:780px;width:100%;margin:0 auto;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);scrollbar-width:thin;scrollbar-color:var(--rule) transparent;padding:36px 6px 28px!important;}
 [data-testid="stTabPanel"] [data-testid="stChatInput"]{max-width:780px;width:100%;margin:8px auto 0;}
 .st-key-fb_under{max-width:780px;width:100%;margin:6px auto 0;justify-content:space-between;align-items:center;}
 .st-key-fb_under [data-testid="stMarkdownContainer"]{margin-bottom:0!important;}
@@ -1077,10 +1127,10 @@ code.fb-token,.fb-token{display:inline-block;font:500 .88em/1.35 var(--f-mono);c
 .pb-a{font:500 15px/1 var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;color:var(--ink);}
 
 /* ---------- gullak ---------- */
-.fb-pot-stage{position:relative;display:flex;flex-direction:column;align-items:center;padding:24px 0 8px;}
-.fb-pot-glow{position:absolute;top:40px;width:420px;max-width:110%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(245,179,1,.28),transparent);pointer-events:none;}
-.fb-wm-pot{top:20px;width:440px;max-width:110%;color:var(--engrave);opacity:.08;}
-.fb-deva{position:relative;font:400 22px/1.4 "Rozha One",var(--f-display);color:var(--muted);}
+.fb-pot-stage{position:relative;display:flex;flex-direction:column;align-items:center;padding:0 0 8px;}
+.fb-pot-glow{position:absolute;top:58px;width:420px;max-width:110%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(245,179,1,.28),transparent);pointer-events:none;}
+.fb-wm-pot{top:48px;width:440px;max-width:110%;color:var(--engrave);opacity:.08;}
+.fb-deva{position:relative;z-index:1;font:400 22px/1.5 "Rozha One",var(--f-display);color:var(--muted);margin:0 0 22px;}
 .fb-gullak{position:relative;width:340px;max-width:100%;overflow:visible;}
 .fb-gullak .g-coins{transform:translateY(var(--to));animation:g-fill 1200ms var(--ease-out) both;}
 .fb-gullak.has-drop .g-coins{animation-delay:480ms;}
@@ -1156,6 +1206,28 @@ code.fb-token,.fb-token{display:inline-block;font:500 .88em/1.35 var(--f-mono);c
 .fb-guide .g-n{font:400 14px/1 var(--f-ui);color:var(--muted);display:flex;align-items:baseline;gap:6px;margin-top:6px;}
 .fb-guide .g-n b{font:800 40px/1 var(--f-display);font-stretch:75%;font-variation-settings:"wdth" 75,"opsz" 96;color:var(--ink);}
 .fb-guide .fb-open{margin-top:auto;}
+
+.fb-lab.dark{color:var(--muted);margin-bottom:12px;}
+.fb-quiz-side{display:flex;flex-direction:column;gap:14px;padding:0;}
+.qs-card{background:var(--paper-2);border-radius:var(--r-l);box-shadow:var(--sh-1),var(--hl-in);padding:20px 22px;}
+.qs-card .fb-tickets{flex-direction:column;align-items:flex-start;margin:0;}
+.qs-date{display:block;font:800 56px/.9 var(--f-display);font-stretch:75%;font-variation-settings:"wdth" 75,"opsz" 96;color:var(--ink);margin:2px 0 8px;}
+.qs-p{font:400 14px/1.5 var(--f-ui)!important;color:var(--muted)!important;margin:0!important;}
+.qs-note{display:flex;gap:12px;align-items:flex-start;padding:6px 4px 0;}
+.qs-note p{font:400 14px/1.5 var(--f-ui)!important;color:var(--muted)!important;margin:0!important;}
+.fb-ms{margin-top:44px;}
+.ms-h{margin:0 0 18px!important;}
+.ms-row{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+.ms-line{position:absolute;left:9px;right:calc(25% - 9px);top:8px;height:8px;}
+.ms-line .fb-thread{width:100%;opacity:.45;}
+.ms-line i{position:absolute;left:0;top:0;height:8px;max-width:100%;background:var(--mari);border-radius:2px;-webkit-mask:repeating-linear-gradient(90deg,#000 0 22px,transparent 22px 32px);mask:repeating-linear-gradient(90deg,#000 0 22px,transparent 22px 32px);}
+.ms-cell{position:relative;display:flex;flex-direction:column;gap:4px;}
+.ms-dot{width:24px;height:24px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 2px var(--edge),0 0 0 5px var(--paper);margin-bottom:10px;}
+.ms-cell.done .ms-dot{background:var(--mari);box-shadow:inset 0 0 0 2px #9A6E00,0 0 0 5px var(--paper);}
+.ms-cell b{font:700 28px/1 var(--f-display);font-stretch:88%;font-variation-settings:"wdth" 88,"opsz" 48;color:var(--ink);}
+.ms-amt{font:500 15px/1.3 var(--f-mono);color:var(--ink);font-variant-numeric:tabular-nums;}
+.ms-when{font:500 13px/1.3 var(--f-mono);color:var(--muted);}
+.ms-cell.done .ms-when{color:var(--mari-deep);font-weight:600;}
 
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce){
@@ -1260,7 +1332,9 @@ code.fb-token,.fb-token{display:inline-block;font:500 .88em/1.35 var(--f-mono);c
   .fb-quiz-q{padding:30px 22px 32px;border-radius:24px;}
   .fb-quiz-q .fb-d2{font-size:28px!important;}
   [class*="st-key-quiz_"] [role="radiogroup"]{grid-template-columns:1fr;}
-  .fb-quiz-side{padding:8px 0 0;flex-direction:row;align-items:flex-start;}
+  .fb-quiz-side{padding:8px 0 0;}
+  .ms-row{grid-template-columns:1fr 1fr;row-gap:22px;}
+  .ms-line{display:none;}
   /* how */
   .fb-how-panel{flex-direction:row;padding:28px 20px;gap:12px;justify-content:space-between;}
   .hp-n b{font-size:52px;}
