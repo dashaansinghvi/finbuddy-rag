@@ -95,7 +95,7 @@ A correct-sounding answer that cites the wrong section counts as a **fail**.
 ## How the decline thresholds were chosen
 We probed with extra in-scope and clearly off-topic questions before fixing the numbers:
 - In-scope questions scored cosine **0.63-0.88**. Off-topic ones scored **≤ 0.58**. So the guard is at **0.60**.
-- The cross-encoder separates the two even more clearly: relevant passages score **> -3**, off-topic ones **< -6**. So the second guard is at **-4**.
+- The cross-encoder separates the two even more clearly: relevant passages score **> -5**, off-topic ones **< -7.9** (closest is the repo-rate question at -7.97). So the second guard is at **-5.5**. It was -4 at first, but the live app then wrongly declined "How do I make a monthly budget on a small allowance?" (score -4.77); we widened the guard inside the gap and added a small query expansion (adds the guides' word "budget" to questions about allowance, pocket money, expenses or spending). All six declined tests stay declined, 17 / 20 overall.
 
 A question must pass both guards to be answered. That is why Q16-Q18 decline even when a few words overlap ("repo rate" appears in the RBI text, but no passage says what the current rate is).
 

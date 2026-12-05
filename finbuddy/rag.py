@@ -31,7 +31,7 @@ DATA = ROOT / "data"
 
 CANDIDATES = 12      # passages pulled from FAISS, then re-ranked
 MIN_SCORE = 0.60     # evidence guard 1: best cosine similarity (bi-encoder)
-MIN_RERANK = -4.0    # evidence guard 2: best cross-encoder score (relevant > -2, off-topic < -8)
+MIN_RERANK = -5.5    # evidence guard 2: best cross-encoder score (relevant > -5, off-topic < -7.9; was -4.0, which wrongly declined plain budgeting questions)
 KEEP_WITHIN = 1.5    # also cite passages whose rerank score is within this of the best
 MAX_SENTENCES = 3
 
@@ -96,6 +96,19 @@ def scope_check(query: str):
     return None
 
 
+# Student wording the guides never use ("allowance", "pocket money"). If a question is about
+# handling everyday money, add the guides' own word "budget" before retrieval. Applied to the
+# retrieval query only; the scope check and the evidence guard still run on the result.
+_MONEY_WORDS = re.compile(r"\b(allowance|pocket money|expenses?|spending|spends|paisa|pocket)\b", re.I)
+_HANDLE_WORDS = re.compile(r"\b(manage|track|control|plan|save|budget|vanish\w*)\b", re.I)
+
+
+def _expand(query: str) -> str:
+    if _MONEY_WORDS.search(query) and _HANDLE_WORDS.search(query) and "budget" not in query.lower():
+        return query + " (budget)"
+    return query
+
+
 def _split_sentences(text: str, heading: str) -> list[str]:
     title = heading.split(": ", 1)[-1]
     text = re.sub(r"^Message \d+\s*" + re.escape(title) + r"\s*", "", text)   # drop the page's title line
@@ -124,9 +137,10 @@ def answer(query: str) -> Answer:
             "SEBI-registered adviser.",
         )
 
-    hits = retrieve(query)
+    search_q = _expand(query)
+    hits = retrieve(search_q)
     dense_top = hits[0][0] if hits else 0.0
-    ce = rerank(query, [f"{c['heading']}. {c['text']}" for _, c in hits])
+    ce = rerank(search_q, [f"{c['heading']}. {c['text']}" for _, c in hits])
     ranked = sorted(zip(ce, hits), key=lambda x: -x[0])
     ce_top = ranked[0][0] if ranked else -99.0
     retrieved = [(round(r, 2), round(d, 3), c["heading"], c["loc"]) for r, (d, c) in ranked[:5]]

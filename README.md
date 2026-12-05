@@ -55,7 +55,7 @@ hold the ready-made index, so the app starts without downloading anything except
 | **Retrieval** | top-12 by cosine, then re-rank with the cross-encoder `ms-marco-MiniLM-L-6-v2` | The bi-encoder is fast but rough. The cross-encoder reads the question and passage together and orders them much better. |
 | **Generation** | **Extractive**: pick the 1-3 sentences from the cited passages that best answer the question. Each is tagged [n]. | It cannot hallucinate. Every sentence exists in an official document. Free, with no LLM API. |
 | **Decline: scope** | Regex guard for mutual funds/SIPs, stocks, crypto, tax filing, insurance products, and bank/SMS/UPI linking | Our dataset has no authoritative content on these, and wrong advice there costs real money. Linking bank data is a deliberate privacy no. |
-| **Decline: evidence** | Answer only if best cosine ≥ 0.60 **and** best re-rank score ≥ -4 | Calibrated on test questions: in-scope 0.63-0.88, off-topic ≤ 0.58. Both guards must pass. |
+| **Decline: evidence** | Answer only if best cosine ≥ 0.60 **and** best re-rank score ≥ -5.5 | Calibrated on test questions: in-scope 0.63-0.88, off-topic ≤ 0.58. Both guards must pass. |
 
 **The UI (Streamlit):**
 - the answer
