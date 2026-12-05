@@ -5,148 +5,30 @@ with sources shown), and declines what those guides can't support. Around the ch
 a spend tracker (type "cafe 350"), spending holes + advice, a savings goal (gullak),
 a Financial Health Score and a daily quiz.
 
+Presentation lives in ui_theme.py ("The Security Press"). This file keeps the logic.
+
 Run:  streamlit run app.py
 """
 import re
 from datetime import date, timedelta
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
+import ui_theme as ui
 from finbuddy import rag, tracker
 
-st.set_page_config(page_title="FinBuddy · money buddy for students", page_icon="🪙", layout="wide")
+_ICON = Path(__file__).parent / "assets" / "favicon.png"
+st.set_page_config(page_title="FinBuddy · money answers with the page number",
+                   page_icon=str(_ICON) if _ICON.exists() else "🪙", layout="wide",
+                   initial_sidebar_state="collapsed")
+st.html(ui.STYLE)   # style-only st.html: takes no space, identical every run
 
-st.markdown(
-    """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif&display=swap');
-:root { --paper:#FAF7F2; --sand:#F1ECE2; --rule:#E4DED3; --ink:#1F2A28; --muted:#667069; --teal:#0F766E; --clay:#9A5316; }
-html, body, [data-testid="stApp"], [data-testid="stMarkdownContainer"], [data-testid="stChatMessage"],
-[data-testid="stSidebar"], button, input, textarea { font-family:'Inter', sans-serif; }
-.stApp { color:var(--ink); }
-[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li { font-size:16px; line-height:1.6; }
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color:var(--muted); font-size:12px; line-height:1.4; }
-.block-container { padding-top:2.5rem; padding-left:24px; padding-right:24px; max-width:1100px; }
-html, body { overflow-x:hidden; }
 
-/* hero */
-.fb-eyebrow { font-size:12px; line-height:1.4; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 4px; }
-.fb-hero, h1.fb-hero { font-family:'Instrument Serif', Georgia, serif !important; font-weight:400 !important; font-size:44px !important; line-height:1.05 !important; color:var(--ink); margin:0 0 12px; padding:0 !important; letter-spacing:-.01em; }
-.fb-tag { color:var(--muted); font-size:16px; line-height:1.6; max-width:46ch; margin:0 0 8px; }
-.fb-note { color:var(--muted); font-size:12px; line-height:1.4; margin:0 0 40px; }
-.fb-tag2 { display:inline; }
-
-/* tabs */
-[data-testid="stTabs"] [role="tablist"] { gap:8px; overflow-x:auto; scrollbar-width:none; }
-[data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar { display:none; }
-[data-testid="stTabs"] button[role="tab"] { color:var(--muted); font-size:14px; font-weight:500; min-height:44px; white-space:nowrap; }
-[data-testid="stTabs"] button[role="tab"] p { font-size:14px; font-weight:500; color:inherit; }
-[data-testid="stTabs"] button[role="tab"][aria-selected="true"] { color:var(--ink); }
-[data-testid="stTabs"] [role="tabpanel"] { animation:fb-fade 180ms ease-out both; }
-@keyframes fb-fade { from { opacity:0; } to { opacity:1; } }
-
-/* chat */
-[data-testid="stChatMessage"] { background:transparent; border:0; padding:0; margin-bottom:20px; gap:12px; }
-[data-testid="stChatMessage"]:has(.fb-u) > div:first-child { display:none; }
-[data-testid="stChatMessage"] > div:first-child { width:28px; height:28px; min-width:28px; font-size:16px; }
-[data-testid="stChatMessage"]:has(.fb-u) { justify-content:flex-end; }
-[data-testid="stChatMessage"]:has(.fb-u) [data-testid="stChatMessageContent"] { flex:0 1 auto; max-width:80%; margin:0 0 0 auto !important; }
-[data-testid="stChatMessage"]:has(.fb-u) [data-testid="stMarkdownContainer"] { background:var(--sand); padding:10px 14px; border-radius:16px 16px 4px 16px; }
-[data-testid="stChatMessage"]:not(:has(.fb-u)) [data-testid="stChatMessageContent"] {
-  border-left:2px solid var(--teal); padding-left:14px; width:100%; }
-[data-testid="stChatMessage"]:has(.fb-u) p { margin:0; }
-[data-testid="stLayoutWrapper"]:last-child > [data-testid="stChatMessage"] { animation:fb-in 280ms cubic-bezier(.2,.7,.2,1) both; }
-@keyframes fb-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
-[data-testid="stChatInput"], [data-testid="stChatInput"] > div, [data-testid="stChatInput"] [data-baseweb] { border-radius:14px; border-color:var(--rule); background:#fff; }
-[data-testid="stChatInput"] textarea { font-size:16px; }
-[data-testid="stChatInput"]:focus-within { border-color:var(--teal); box-shadow:0 0 0 2px rgba(15,118,110,.25); }
-
-/* badges */
-.fb-pill { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font-size:12px; line-height:1.4; font-weight:600; margin-bottom:6px; }
-.fb-pill::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
-.fb-ok { background:#DDEFEA; color:#0B5F58; }
-.fb-warn { background:#F6E7D3; color:#8A4B12; }
-.fb-sand { background:#F1ECE2; color:#4A524D; }
-.fb-info { background:#E3EAF2; color:#2F4A66; }
-.fb-err { background:#F7DEDA; color:#8C2F25; }
-
-/* sources */
-.fb-chips { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
-.fb-chip { display:inline-flex; align-items:center; font-size:13px; background:var(--sand); border:1px solid var(--rule); border-radius:999px; padding:6px 12px; min-height:32px; box-sizing:border-box; }
-.fb-src { background:#fff; border:1px solid var(--rule); border-radius:10px; padding:12px 14px; margin:8px 0; }
-.fb-src-t { font-size:14px; font-weight:600; line-height:1.4; }
-.fb-src-m { font-size:12px; color:var(--muted); line-height:1.4; }
-.fb-src-h { font-style:italic; }
-.fb-src-x { font-size:13px; line-height:1.5; margin:6px 0 0; color:var(--ink); }
-.fb-src a { display:inline-block; font-size:13px; font-weight:500; color:var(--teal); text-underline-offset:3px; padding:12px 0 4px; }
-[data-testid="stExpander"] details { border-color:var(--rule); border-radius:10px; background:transparent; }
-
-/* empty state */
-.fb-empty { text-align:center; padding:40px 0 16px; }
-.fb-empty h2 { font-family:'Instrument Serif', Georgia, serif; font-weight:400; font-size:28px; line-height:1.2; margin:0 0 8px; padding:0; }
-.fb-empty p { font-size:14px; color:var(--muted); margin:0; }
-.fb-empty code, .fb-note code { font-size:13px; }
-[data-testid="stHorizontalBlock"] { gap:16px; }
-.st-key-fb_chips { justify-content:center; gap:8px; flex-wrap:wrap; }
-.st-key-fb_chips button p { white-space:normal; }
-.st-key-fb_chips button { font-size:14px; height:auto; font-weight:500; min-height:40px; padding:8px 14px; background:var(--sand); border:1px solid var(--rule); border-radius:999px; transition:border-color 120ms, color 120ms; }
-.st-key-fb_chips button:hover { border-color:var(--teal); color:var(--teal); }
-.fb-label { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 4px; }
-
-/* metrics */
-[data-testid="stMetric"] { border-top:1px solid var(--rule); padding-top:12px; background:transparent; }
-[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] p { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-[data-testid="stMetricValue"] { font-size:28px; font-weight:600; font-variant-numeric:tabular-nums; }
-.fb-score { font-size:64px; line-height:1; font-family:'Instrument Serif', Georgia, serif; color:var(--ink); }
-.fb-score span { font-family:'Inter', sans-serif; }
-
-/* buttons, inputs, progress */
-[data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] { background:var(--teal); color:#fff; border:1px solid var(--teal); border-radius:10px; min-height:40px; }
-[data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"], [data-testid="stDownloadButton"] button { background:transparent; border:1px solid var(--rule); border-radius:10px; color:var(--ink); min-height:40px; transition:border-color 120ms, color 120ms; }
-[data-testid="stBaseButton-secondary"]:hover, [data-testid="stBaseButton-secondaryFormSubmit"]:hover, [data-testid="stDownloadButton"] button:hover { border-color:var(--teal); color:var(--teal); }
-[data-testid="stTextInput"] [data-baseweb="base-input"], [data-testid="stNumberInput"] [data-baseweb="base-input"], [data-testid="stDateInput"] [data-baseweb="base-input"] { background:#fff; }
-[data-testid="stTextInput"] [data-baseweb="input"], [data-testid="stNumberInput"] [data-baseweb="input"], [data-testid="stDateInput"] [data-baseweb="input"] { background:#fff; border:1px solid var(--rule); border-radius:10px; }
-[data-testid="stTextInput"] [data-baseweb="input"]:focus-within, [data-testid="stNumberInput"] [data-baseweb="input"]:focus-within, [data-testid="stDateInput"] [data-baseweb="input"]:focus-within { border-color:var(--teal); box-shadow:0 0 0 2px rgba(15,118,110,.25); }
-[data-testid="stProgress"] [role="progressbar"] > div, [data-testid="stProgress"] > div > div { height:6px; }
-[data-testid="stSidebar"] { border-right:1px solid var(--rule); }
-
-/* cover */
-.fb-cover { padding:12vh 0 8px; animation:fb-fade 400ms ease-out both; }
-.fb-cover .fb-hero, .fb-cover h1.fb-hero { font-size:64px !important; margin-bottom:16px; }
-.fb-cover .fb-tag { font-size:18px; max-width:48ch; margin-bottom:24px; }
-.fb-facts { display:flex; flex-wrap:wrap; gap:8px 24px; font-size:14px; color:var(--muted); margin:0 0 32px; }
-.fb-facts span::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--teal); margin-right:8px; vertical-align:middle; }
-.st-key-start_chatting button { min-height:48px; padding:0 32px; font-size:16px; font-weight:600; }
-
-/* phone */
-@media (max-width: 640px) {
-  .block-container { padding-left:16px; padding-right:16px; padding-bottom:6rem; padding-top:3rem; }
-  .fb-hero, h1.fb-hero { font-size:34px !important; }
-  /* phone: no scroll-inside-a-box; the chat grows and the page scrolls (long answers stay readable) */
-  .st-key-fb_box { height:auto !important; max-height:none !important; overflow:visible !important; }
-  .fb-tag2 { display:none; }
-  .fb-cover { padding-top:5vh; }
-  .fb-cover .fb-hero, .fb-cover h1.fb-hero { font-size:44px !important; }
-  .fb-cover .fb-tag { font-size:16px; }
-  .fb-cover .fb-tag2 { display:inline; }
-  .fb-facts { flex-direction:column; gap:6px; margin-bottom:24px; }
-  .st-key-start_chatting, .st-key-start_chatting > div, .st-key-start_chatting button { width:100%; }
-  .fb-note { margin-bottom:24px; }
-  [data-testid="stHorizontalBlock"] { gap:16px; }
-  button, input, textarea { font-size:16px !important; }
-  [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primaryFormSubmit"], [data-testid="stBaseButton-secondaryFormSubmit"] { min-height:44px; }
-  .st-key-fb_chips button { min-height:44px; }
-  .st-key-fb_chips > div { flex:1 1 calc(50% - 8px); }
-  .st-key-fb_chips button { width:100%; }
-  .fb-src-h { display:none; }
-  [data-testid="stChatMessage"]:has(.fb-u) [data-testid="stChatMessageContent"] { max-width:88%; }
-}
-@media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
-</style>
-""",
-    unsafe_allow_html=True,
-)
+def show(h: str):
+    """Custom HTML goes through markdown: st.html in 1.68 strips every <svg> (DOMPurify html profile)."""
+    st.markdown(h, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------- state (session only)
@@ -179,55 +61,40 @@ except Exception as e:  # missing index / model download failure -> clear error 
     KB_ERR = str(e)
 
 
+
 # ---------------------------------------------------------------- cover
 if not ss.started:
-    st.markdown(
-        '<style>[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stSidebarCollapseButton"] { display:none; }</style>'
-        '<div class="fb-cover"><p class="fb-eyebrow">A money buddy for college</p>'
-        '<h1 class="fb-hero">FinBuddy</h1>'
-        '<p class="fb-tag">Straight answers to money questions from RBI and DICGC guides, with the page they came from.'
-        '<span class="fb-tag2"> Log spends, save for a goal.</span></p>'
-        '<div class="fb-facts"><span>Answers from official guides</span><span>Says no instead of guessing</span>'
-        '<span>Your data stays in this tab</span></div></div>',
-        unsafe_allow_html=True)
-    if st.button("Start chatting", key="start_chatting", type="primary"):
-        ss.started = True
-        st.rerun()
-    st.markdown('<p class="fb-note" style="margin-top:16px">Educational prototype. Never type passwords, PINs or OTPs.</p>',
-                unsafe_allow_html=True)
+    with st.container(key="cover"):
+        show(ui.appbar_html(None))
+        with st.container(key="hero"):
+            show(f'<div class="fb-hero-seal">{ui.seal_svg(draw=True)}</div>')
+            hc1, hc2 = st.columns([7, 5], vertical_alignment="center", gap="large")
+            with hc1:
+                show(ui.hero_copy_html())
+                if st.button("Start chatting", key="start_chatting", type="primary",
+                             icon=":material/arrow_forward:", icon_position="right"):
+                    ss.started = True
+                    st.rerun()
+            with hc2:
+                show(ui.demo_slip_html("fb-dk"))
+        show(ui.demo_slip_html("fb-ph"))
+        show(ui.trust_html())
+        show(ui.bento_html())
+        show(ui.cover_how_html())
+        with st.container(key="cta2"):
+            show(ui.closing_html())
+            if st.button("Start chatting", key="start_chatting_2", type="primary",
+                         icon=":material/arrow_forward:", icon_position="right"):
+                ss.started = True
+                st.rerun()
+            show(f'<p class="fb-safety">{ui.SAFETY_FULL}</p>')
+        show(f'<p class="fb-foot">{ui.FOOTER}</p>')
     st.stop()
 
 
-# ---------------------------------------------------------------- sidebar
-with st.sidebar:
-    st.markdown("### FinBuddy")
-    allowance_note = st.empty()     # filled at the end of the run, after chat may have changed the allowance
-    if st.button("Clear my data", key="sb_clear", use_container_width=True):
-        ss.ledger = tracker.new_ledger()
-        ss.messages = []
-        st.rerun()
-    st.markdown('<p class="fb-label">Try asking</p>', unsafe_allow_html=True)
-    for q in ["What is a credit score?", "Which mutual fund should I buy?"]:
-        if st.button(q, key="ex_" + q, use_container_width=True):
-            ss.pending = q
-    st.divider()
-    st.caption("🔒 Educational prototype. Your data stays in this browser session and is gone when you close it. "
-               "Never type passwords, PINs, OTPs or account numbers. FinBuddy never asks for bank, SMS or UPI access.")
-    st.caption("Answers come from RBI and DICGC consumer guides. Not financial advice.")
-
-
-# ---------------------------------------------------------------- header
-st.markdown(
-    '<p class="fb-eyebrow">A money buddy for college</p>'
-    '<h1 class="fb-hero">FinBuddy</h1>'
-    '<p class="fb-tag">Straight answers from RBI and DICGC guides, with the page they came from.'
-    '<span class="fb-tag2"> Log spends, save for a goal.</span></p>'
-    '<p class="fb-note">Educational prototype. Never type passwords, PINs or OTPs.</p>',
-    unsafe_allow_html=True)
-
-if not KB_OK:
-    st.error(f"The knowledge base could not load, so questions can't be answered right now. "
-             f"Spend logging still works. Details: {KB_ERR}")
+# ---------------------------------------------------------------- app bar (filled at the end of the run)
+with st.container(key="fb_appbar"):
+    appbar_slot = st.empty()
 
 tab_chat, tab_money, tab_goal, tab_quiz, tab_how = st.tabs(
     ["Chat", "My Money", "Gullak", "Quiz", "How it works"])
@@ -270,16 +137,6 @@ def route(text: str) -> dict:
             "top": a.top_score, "ce": a.rerank_score, "retrieved": a.retrieved}
 
 
-BADGE = {
-    "answered": '<span class="fb-pill fb-ok">Grounded in RBI guides</span>',
-    "declined_scope": '<span class="fb-pill fb-warn">Outside scope</span>',
-    "declined_evidence": '<span class="fb-pill fb-sand">Not in my sources</span>',
-    "empty": '<span class="fb-pill fb-sand">Ask me something</span>',
-    "allowance": '<span class="fb-pill fb-info">Allowance set</span>',
-    "spend": '<span class="fb-pill fb-info">Spend logged</span>',
-    "error": '<span class="fb-pill fb-err">Error</span>',
-}
-
 
 def short_title(title: str) -> str:
     """'Financial Awareness Messages (FAME), 4th edition' -> 'FAME 4th ed.'"""
@@ -289,204 +146,210 @@ def short_title(title: str) -> str:
     return t if len(t) <= 30 else t[:29] + "…"
 
 
-def show_reply(r: dict):
-    st.markdown(BADGE.get(r["kind"], ""), unsafe_allow_html=True)
-    st.markdown(r["text"])
+
+def show_reply(r: dict, fresh: bool = False, idx: int = 0):
+    """One assistant reply. The state changes the object: slip + thread (grounded), stamp (declined),
+    receipt (spend/allowance), broken red thread (error). Display copies only; r["text"] is never changed."""
+    show(ui.head_html(r["kind"], fresh))
+    text = r["text"]
+    if r["kind"] == "spend":
+        st.markdown(text.replace(" ⚠️ vague, try naming it", " (vague, try naming it)"))
+    elif r["kind"] in ("answered", "declined_evidence"):
+        st.markdown(ui.cite_marks(ui.esc(text, quote=False)), unsafe_allow_html=True)
+    else:
+        st.markdown(text)
     if r.get("sources"):
-        chips = "".join(f'<span class="fb-chip">[{s["n"]}] {short_title(s["title"])} · {s["loc"]}</span>' for s in r["sources"])
-        st.markdown(f'<div class="fb-chips">{chips}</div>', unsafe_allow_html=True)
-        with st.expander(f"Sources ({len(r['sources'])})", expanded=False):
+        show(ui.tickets_html(r["sources"], short_title))
+        with st.expander(f"Sources ({len(r['sources'])})", expanded=False, key=f"src_{idx}"):
             for s in r["sources"]:
-                snippet = s["text"][:180] + ("…" if len(s["text"]) > 180 else "")
-                st.markdown(
-                    f'<div class="fb-src"><div class="fb-src-t">[{s["n"]}] {s["title"]}</div>'
-                    f'<div class="fb-src-m">{s["publisher"]} · {s["loc"]}<span class="fb-src-h"> · {s["heading"]}</span></div>'
-                    f'<p class="fb-src-x">{snippet}</p>'
-                    f'<a href="{s["url"]}" target="_blank">Open original ↗</a></div>',
-                    unsafe_allow_html=True)
+                show(ui.source_card(s))
     if r["kind"] in ("answered", "declined_evidence") and r.get("retrieved"):
-        with st.expander("Why this answer? (retrieval scores)"):
+        with st.expander("Why this answer? (retrieval scores)", key=f"why_{idx}"):
             st.caption(f"Best cosine similarity {r['top']:.3f} (needs ≥ {rag.MIN_SCORE}) · "
                        f"best re-ranker score {r['ce']:.2f} (needs ≥ {rag.MIN_RERANK})")
             st.dataframe(pd.DataFrame(r["retrieved"], columns=["re-rank", "cosine", "section", "where"]),
                          hide_index=True, use_container_width=True)
 
 
-CHIPS = ["How do I start budgeting?", "Is my money safe if the bank fails?", "cafe 350", "Someone asked for my OTP"]
+CHIPS = ["How do I start budgeting?", "Is my money safe if the bank fails?", "What is a credit score?",
+         "Someone asked for my OTP", "Which mutual fund should I buy?", "cafe 350"]
 
 with tab_chat:
-    box = st.container(height=520, border=False, key="fb_box")
+    if not KB_OK:
+        show(ui.kb_error_html(KB_ERR))
+    box = st.container(height=600, border=False, key="fb_box")
     with box:
         slot = st.empty()
         if not ss.messages:
             with slot.container():
-                st.markdown('<div class="fb-empty"><h2>What do you want to know?</h2>'
-                            '<p>Ask a money question, or type a spend like <code>cafe 350</code>.</p></div>',
-                            unsafe_allow_html=True)
+                show(ui.empty_chat_html())
                 with st.container(horizontal=True, horizontal_alignment="center", key="fb_chips"):
                     for q in CHIPS:
-                        if st.button(q, key="chip_" + q):
+                        if st.button(q, key="chip_" + q, icon=":material/receipt_long:" if q == "cafe 350" else None):
                             ss.pending = q
-        for m in ss.messages:
-            with st.chat_message(m["role"], avatar="🪙" if m["role"] == "assistant" else "🙂"):
+        for i, m in enumerate(ss.messages):
+            with st.chat_message(m["role"]):
                 if m["role"] == "user":
-                    st.markdown('<span class="fb-u"></span>' + m["text"], unsafe_allow_html=True)
+                    show(ui.user_html(m["text"]))
                 else:
-                    show_reply(m)
-    typed = st.chat_input("Type a spend (cafe 350) or ask a money question…")
+                    show_reply(m, fresh=False, idx=i)
+    typed = st.chat_input("Ask, or type cafe 350")
+    with st.container(horizontal=True, key="fb_under", vertical_alignment="center"):
+        show(f'<p class="fb-under-t">{ui.SAFETY_SHORT}</p>')
+        if st.button("Clear chat and spends", key="sb_clear", type="tertiary"):
+            ss.ledger = tracker.new_ledger()
+            ss.messages = []
+            st.rerun()
     query = typed or ss.pending
     if query:
         ss.pending = None
         ss.messages.append({"role": "user", "text": query})
         with box:
             slot.empty()
-            with st.chat_message("user", avatar="🙂"):
-                st.markdown('<span class="fb-u"></span>' + query, unsafe_allow_html=True)
-            with st.chat_message("assistant", avatar="🪙"):
-                with st.spinner("Searching the RBI guides…"):
-                    reply = route(query)
-                show_reply(reply)
+            with st.chat_message("user"):
+                show(ui.user_html(query, fresh=True))
+            with st.chat_message("assistant"):
+                wait = st.empty()
+                wait.markdown(ui.THINKING_HTML, unsafe_allow_html=True)
+                reply = route(query)
+                wait.empty()
+                show_reply(reply, fresh=True, idx=len(ss.messages))
         ss.messages.append({"role": "assistant", **reply})
 
 
 # ---------------------------------------------------------------- my money
 with tab_money:
-    a1_, a2_, a3_ = st.columns([2, 1, 1], vertical_alignment="bottom")
-    if a2_.button("Load sample month", key="mm_sample", use_container_width=True):
-        ss.ledger = tracker.sample_ledger()
-        ss.allowance = 15000
-        st.rerun()
-    if a3_.button("Clear my data", key="mm_clear", use_container_width=True):
-        ss.ledger = tracker.new_ledger()
-        ss.messages = []
-        st.rerun()
-    a1_.number_input("Monthly allowance / income (₹)", min_value=0, step=500, key="allowance")
+    with st.container(key="mm_toolbar"):
+        a1_, a2_, a3_ = st.columns([2, 1, 1], vertical_alignment="bottom")
+        if a2_.button("Load sample month", key="mm_sample", use_container_width=True):
+            ss.ledger = tracker.sample_ledger()
+            ss.allowance = 15000
+            st.rerun()
+        if a3_.button("Clear my data", key="mm_clear", type="tertiary"):
+            ss.ledger = tracker.new_ledger()
+            ss.messages = []
+            st.rerun()
+        a1_.number_input("Monthly allowance (₹)", min_value=0, step=500, key="allowance")
     rep = tracker.analyse(ss.ledger, ss.allowance)
-    if rep["empty"]:
-        st.info("No spends yet. Type one in Chat (e.g. `cafe 350`), add one below, or press **Load sample month** above.")
-    else:
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Spent this month", f"₹{rep['total']:,.0f}")
-        m2.metric("Left", f"₹{rep['left']:,.0f}" if rep["left"] is not None else "-",
-                  delta=None if rep["left"] is None else ("over budget" if rep["left"] < 0 else "on track"),
-                  delta_color="inverse" if (rep["left"] or 0) < 0 else "normal")
-        m3.metric("Vague spends", f"₹{rep['vague_total']:,.0f}")
-        m4.metric("'Wants'", f"₹{rep['wants_total']:,.0f}")
-        c1, c2 = st.columns([1.1, 1])
+    show(ui.month_panel_html(rep, ss.allowance))
+    if not rep["empty"]:
+        c1, c2 = st.columns([7, 5], gap="large")
         with c1:
-            st.markdown("##### Where it went")
-            st.bar_chart(rep["by_cat"], color="#0F766E", horizontal=True)
+            show('<h2 class="fb-d2 fb-sec">Where it went</h2>' + ui.bars_html(rep["by_cat"], tracker.WANTS))
         with c2:
-            st.markdown("##### Spending holes")
-            for h in rep["holes"] or ["No big holes found. Nice."]:
-                st.markdown(f"- {h}")
-            st.markdown("##### Advice for next month")
-            for a in rep["advice"]:
-                st.markdown(f"- {a}")
+            show('<h2 class="fb-d2 fb-sec">Spending holes</h2>'
+                 + ui.notes_html(rep["holes"] or ["No big holes found. Nice."], "holes")
+                 + '<h3 class="fb-h3">Advice for next month</h3>' + ui.notes_html(rep["advice"], "advice"))
 
-    st.markdown("##### Financial Health Score")
-    with st.form("score"):
-        f1, f2, f3, f4 = st.columns(4)
-        saving = f1.number_input("Saved per month (₹)", min_value=0, step=100, value=1500)
-        borrowed = f2.number_input("Borrowed from friends/apps (₹)", min_value=0, step=100, value=0)
-        dues = f3.number_input("Card / BNPL due (₹)", min_value=0, step=100, value=0)
-        missed = f4.checkbox("Missed a payment this month")
-        go = st.form_submit_button("Calculate my score")
+    show('<h2 class="fb-d2 fb-sec fb-h-sec">Health score</h2>')
+    h_left, h_right = st.columns([5, 7], gap="large", vertical_alignment="center")
+    with h_left:
+        with st.container(key="hs_form_wrap"):
+            with st.form("score"):
+                f1, f2 = st.columns(2, vertical_alignment="bottom")
+                saving = f1.number_input("Saved per month (₹)", min_value=0, step=100, value=1500)
+                borrowed = f2.number_input("Borrowed from friends/apps (₹)", min_value=0, step=100, value=0)
+                f3, f4 = st.columns(2, vertical_alignment="center")
+                dues = f3.number_input("Card / BNPL due (₹)", min_value=0, step=100, value=0)
+                missed = f4.checkbox("Missed a payment this month")
+                go = st.form_submit_button("Calculate my score", type="primary", use_container_width=True)
+    hs = None
     if go:
         spent = 0 if rep["empty"] else rep["total"]
         hs = tracker.health_score(ss.allowance, spent, 0 if rep["empty"] else rep["vague_total"],
                                   0 if rep["empty"] else rep["wants_total"], saving, borrowed, dues, missed)
-        if not hs["ok"]:
-            st.warning(hs["msg"])
-        else:
-            s1, s2 = st.columns([1, 2])
-            s1.markdown(f'<div class="fb-score">{hs["score"]}<span style="font-size:1.2rem;color:#667069">/100</span></div>'
-                        f'<p>{hs["band"]}</p>', unsafe_allow_html=True)
-            s2.progress(hs["saving"] / 40, text=f"Saving habits {hs['saving']}/40")
-            s2.progress(hs["discipline"] / 35, text=f"Spending discipline {hs['discipline']}/35")
-            s2.progress(hs["debt"] / 25, text=f"Debt management {hs['debt']}/25")
-            for t in hs["tips"]:
-                st.markdown(f"- {t}")
+    with h_right:
+        show(ui.score_side_html(hs, animate=bool(go and hs and hs["ok"])))
+        if hs and hs["ok"] and hs["tips"]:
+            show(ui.notes_html(hs["tips"], "advice"))
 
-    st.markdown("##### Your spends")
-    with st.form("add", clear_on_submit=True):
-        a1, a2, a3 = st.columns([2, 1, 1])
-        item = a1.text_input("What", placeholder="e.g. chai")
-        amt = a2.number_input("₹", min_value=0, step=10)
-        add = a3.form_submit_button("Add")
+    show('<h2 class="fb-d2 fb-sec fb-h-sec">Your spends</h2>')
+    with st.container(key="add_wrap"):
+        with st.form("add", clear_on_submit=True):
+            a1, a2, a3 = st.columns([3, 1.3, 1], vertical_alignment="center")
+            item = a1.text_input("What", placeholder="What did you buy? e.g. chai", label_visibility="collapsed")
+            amt = a2.number_input("₹", min_value=0, step=10, label_visibility="collapsed")
+            add = a3.form_submit_button("Add", use_container_width=True)
     if add:
         if not item.strip() or amt <= 0:
-            st.warning("Add a name and an amount above ₹0.")
+            show(f'<div class="fb-note-slip">{ui.stamp("Check it", "grey", new=True)}<p>Add a name and an amount above ₹0.</p></div>')
         else:
             ss.ledger = tracker.add_spends(ss.ledger, [(item.strip().lower(), float(amt))])
             st.rerun()
     if len(ss.ledger):
-        st.dataframe(ss.ledger.sort_values("date", ascending=False), hide_index=True, use_container_width=True)
-        st.download_button("Download as CSV", ss.ledger.to_csv(index=False).encode(), "finbuddy_spends.csv", "text/csv")
+        show(ui.passbook_html(ss.ledger, tracker.WANTS))
+        with st.expander(f"All entries ({len(ss.ledger)})"):
+            st.dataframe(ss.ledger.sort_values("date", ascending=False), hide_index=True, use_container_width=True)
+        st.download_button("Download as CSV", ss.ledger.to_csv(index=False).encode(), "finbuddy_spends.csv", "text/csv",
+                           icon=":material/download:")
 
 
 # ---------------------------------------------------------------- gullak
 with tab_goal:
-    st.markdown("Pick a goal, and FinBuddy tells you how much to drop in the gullak each day.")
     g = ss.goal
-    g1, g2 = st.columns(2)
-    g["name"] = g1.text_input("Saving for", value=g["name"])
-    g["target"] = g2.number_input("Target (₹)", min_value=0.0, step=500.0, value=float(g["target"]))
-    g3, g4 = st.columns(2)
-    g["deadline"] = g3.date_input("By", value=g["deadline"], min_value=date.today() + timedelta(days=1))
-    g["saved"] = g4.number_input("Already saved (₹)", min_value=0.0, step=100.0, value=float(g["saved"]))
+    pot_col, plan_col = st.columns([5, 7], gap="large")
+    pot_slot = pot_col.empty()
+    with plan_col:
+        plan_slot = st.container()
+        with st.container(key="goal_sheet"):
+            g1, g2 = st.columns(2)
+            g["name"] = g1.text_input("Saving for", value=g["name"])
+            g["target"] = g2.number_input("Target (₹)", min_value=0.0, step=500.0, value=float(g["target"]))
+            g3, g4 = st.columns(2)
+            g["deadline"] = g3.date_input("By", value=g["deadline"], min_value=date.today() + timedelta(days=1))
+            g["saved"] = g4.number_input("Already saved (₹)", min_value=0.0, step=100.0, value=float(g["saved"]))
     plan = tracker.goal_plan(g["target"], g["deadline"], g["saved"])
-    if not plan["ok"]:
-        st.warning(plan["msg"])
-    else:
-        st.progress(plan["progress"], text=f"{g['name']}: ₹{g['saved']:,.0f} of ₹{g['target']:,.0f}")
-        p1, p2, p3 = st.columns(3)
-        p1.metric("Per day", f"₹{plan['per_day']:,.0f}")
-        p2.metric("Per week", f"₹{plan['per_week']:,.0f}")
-        p3.metric("Days left", plan["days"])
-        if ss.allowance and plan["per_month"] > 0.3 * ss.allowance:
-            st.warning(f"That's ₹{plan['per_month']:,.0f}/month, over 30% of your allowance. Push the date back or lower the target.")
+    p_now = plan["progress"] if plan["ok"] else 0.0
+    pot_slot.markdown(ui.gullak_left_html(p_now, ss.get("gullak_prev", 0.0), g["saved"], g["target"]),
+                      unsafe_allow_html=True)
+    ss.gullak_prev = p_now          # next rerun from == to, so the pot only moves when progress changes
+    with plan_slot:
+        if not plan["ok"]:
+            show(ui.plan_html(g["name"], plan, "", False))
         else:
-            st.success(f"Drop **₹{plan['per_day']:,.0f} a day** in the gullak and you'll reach {g['name']} by "
-                       f"{g['deadline']:%d %b %Y}.")
+            steep = bool(ss.allowance and plan["per_month"] > 0.3 * ss.allowance)
+            if steep:
+                sentence = (f"That's ₹{plan['per_month']:,.0f}/month, over 30% of your allowance. "
+                            f"Push the date back or lower the target.")
+            else:
+                sentence = (f"Drop **₹{plan['per_day']:,.0f} a day** in the gullak and you'll reach {g['name']} by "
+                            f"{g['deadline']:%d %b %Y}.")
+            show(ui.plan_html(g["name"], plan, sentence, steep))
 
 
 # ---------------------------------------------------------------- quiz
 with tab_quiz:
     qi, q = tracker.quiz_of_the_day()
-    st.markdown(f"**Today's question** ({date.today():%d %b})")
-    st.markdown(f"### {q['q']}")
-    pick = st.radio("Your answer", q["options"], index=None, key=f"quiz_{qi}")
-    if pick is not None:
-        if q["options"].index(pick) == q["a"]:
-            st.success("Correct! 🔥 " + q["why"])
-        else:
-            st.error(f"Not quite. The answer is **{q['options'][q['a']]}**. " + q["why"])
-    st.caption("One question a day. Every answer is checked against the RBI guides FinBuddy uses.")
+    q_main, q_side = st.columns([8, 4], gap="large")
+    with q_main:
+        show(ui.quiz_panel_html(q["q"]))
+        pick = st.radio("Your answer", q["options"], index=None, key=f"quiz_{qi}",
+                        label_visibility="collapsed", width="stretch")
+        if pick is not None:
+            pi = q["options"].index(pick)
+            st.html(ui.quiz_style(qi, q["a"], pi))
+            show(ui.quiz_result_html(pi == q["a"], q["options"][q["a"]], q["why"]))
+    with q_side:
+        show(ui.QUIZ_SIDE)
 
 
 # ---------------------------------------------------------------- how it works
 with tab_how:
     _, chunks = rag.load() if KB_OK else (None, [])
-    st.markdown(
-        f"""
-**The pipeline (RAG)**
-1. **Dataset**: 4 official consumer guides from the RBI and DICGC, {len(chunks)} chunks.
-2. **Chunking**: ~150 words, cut on sentence boundaries, 30-word overlap; short FAQ answers stay whole.
-3. **Embeddings**: `BAAI/bge-small-en-v1.5` (free, runs on CPU, 384-d).
-4. **Vector store**: FAISS (cosine similarity). Top 12 candidates.
-5. **Re-ranking**: a small cross-encoder (`ms-marco-MiniLM-L-6-v2`) re-reads question + passage and re-orders.
-6. **Generation**: extractive. The answer is made only of sentences from the cited passages, each tagged [n].
-7. **Declining**: out-of-scope topics (stock tips, mutual funds, crypto, tax filing, bank/SMS linking) are
-   declined up front; anything else is declined when the best match is too weak
-   (cosine < {rag.MIN_SCORE} or re-rank < {rag.MIN_RERANK}).
-"""
-    )
+    show('<h2 class="fb-d1 fb-h-sec">How FinBuddy finds the page.</h2>')
+    hw_l, hw_r = st.columns([4, 8], gap="large")
+    with hw_l:
+        with st.container(key="how_left"):
+            show(ui.how_panel_html(len(chunks), rag.MIN_SCORE, rag.MIN_RERANK))
+    with hw_r:
+        show(ui.pipeline_html(len(chunks), rag.MIN_SCORE, rag.MIN_RERANK))
     if chunks:
         src = pd.DataFrame(chunks).groupby(["title", "publisher", "url"]).size().reset_index(name="chunks")
-        st.dataframe(src, hide_index=True, use_container_width=True,
-                     column_config={"url": st.column_config.LinkColumn("link")})
+        show('<h2 class="fb-d2 fb-sec fb-h-sec">The four guides</h2>' + ui.guide_cards_html(src.to_dict("records")))
+        with st.expander("As a table"):
+            st.dataframe(src, hide_index=True, use_container_width=True,
+                         column_config={"url": st.column_config.LinkColumn("link")})
 
 
-# ---------------------------------------------------------------- sidebar allowance (last, so it shows this run's value)
-allowance_note.caption(f"Monthly allowance: ₹{int(ss.allowance):,}. Change it in My Money or type `my allowance is 8000` in Chat.")
+# ---------------------------------------------------------------- app bar allowance (last, so it shows this run's value)
+appbar_slot.markdown(ui.appbar_html(ss.allowance), unsafe_allow_html=True)

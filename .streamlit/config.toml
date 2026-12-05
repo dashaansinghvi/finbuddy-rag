@@ -1,12 +1,28 @@
 [theme]
 base = "light"
-primaryColor = "#0F766E"
-backgroundColor = "#FAF7F2"
-secondaryBackgroundColor = "#F1ECE2"
-textColor = "#1F2A28"
-borderColor = "#E4DED3"
-baseRadius = "0.75rem"
-font = "sans serif"
+primaryColor = "#0C2A21"
+backgroundColor = "#ECF0E7"
+secondaryBackgroundColor = "#F7F9F3"
+textColor = "#0C2A21"
+linkColor = "#1F6B52"
+borderColor = "#C9D3C6"
+showWidgetBorder = true
+baseRadius = "14px"
+buttonRadius = "999px"
+baseFontSize = 16
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap"
+codeFont = "Geist Mono:https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..600&display=swap"
+codeBackgroundColor = "#E2E8DD"
+codeTextColor = "#0C2A21"
+dataframeHeaderBackgroundColor = "#E2E8DD"
+dataframeBorderColor = "#C9D3C6"
+chartCategoricalColors = ["#0C2A21", "#F5B301", "#1F6B52", "#C8321A", "#9FD3B9", "#7A5600"]
+
+[client]
+toolbarMode = "minimal"
+
+[ui]
+hideTopBar = true
 
 [server]
 headless = true
